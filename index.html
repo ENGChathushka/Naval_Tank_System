@@ -478,7 +478,7 @@
         </div>
 
         <!-- WiFi Configuration Panel -->
-        <div class="control-panel" id="wifiConfigPanel" style="display: none;">
+        <div class="control-panel">
             <h2 style="color: #4fc3f7; margin-bottom: 20px;">📡 WiFi Configuration</h2>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: center;">
                 <div style="background: rgba(255, 255, 255, 0.08); padding: 20px; border-radius: 10px;">
@@ -710,25 +710,20 @@
     const options = {
         useSSL: true,
         onSuccess: () => {
-            logDebug('Connected successfully!');
-            document.getElementById('connectionStatus').className = 'status-indicator connected';
-            document.getElementById('connectionText').textContent = 'Connected';
-            mqttClient.subscribe(TOPIC_STATUS);
-            mqttClient.subscribe(TOPIC_LEAK);
-            logDebug(`Subscribed to ${TOPIC_STATUS} and ${TOPIC_LEAK}`);
-            
-            // CRITICAL: Request current state immediately after connection
-            // This ensures UI syncs with actual device state on page refresh
-            setTimeout(() => {
-                logDebug('Requesting current system state...');
-                const requestMessage = new Paho.MQTT.Message(JSON.stringify({ 
-                    system: 'request_status' 
-                }));
-                requestMessage.destinationName = TOPIC_CONTROL;
-                mqttClient.send(requestMessage);
-                logDebug('Status request sent - waiting for device response');
-            }, 500);
+        logDebug('Connected successfully!');
+        document.getElementById('connectionStatus').className = 'status-indicator connected';
+        document.getElementById('connectionText').textContent = 'Connected';
+        mqttClient.subscribe(TOPIC_STATUS);
+        mqttClient.subscribe(TOPIC_LEAK);
+        logDebug(`Subscribed to ${TOPIC_STATUS} and ${TOPIC_LEAK}`);
         },
+        onFailure: (message) => {
+        logDebug('Connection failed: ' + message.errorMessage);
+        document.getElementById('connectionStatus').className = 'status-indicator disconnected';
+        document.getElementById('connectionText').textContent = 'Connection Failed';
+        // Retry connection
+        setTimeout(connectMQTT, 5000);
+        }
     };
 
     mqttClient.connect(options);
@@ -743,22 +738,8 @@
     if (data.mode) {
         currentMode = data.mode;
         document.getElementById('systemMode').textContent = `Mode: ${currentMode.charAt(0).toUpperCase() + currentMode.slice(1)}`;
-        
-        // CRITICAL: Sync mode buttons with actual device state
-        const isManual = (currentMode === 'manual');
-        document.getElementById('autoBtn').classList.toggle('active', !isManual);
-        document.getElementById('manualBtn').classList.toggle('active', isManual);
-        document.getElementById('manualControls').classList.toggle('active', isManual);
-        
-        logDebug(`Mode synced: ${currentMode}`);
     }
 
-    // Show WiFi config panel once we receive first data (means connected)
-    const wifiPanel = document.getElementById('wifiConfigPanel');
-    if (wifiPanel.style.display === 'none') {
-        wifiPanel.style.display = 'block';
-        logDebug('WiFi config panel shown');
-    }
     // Update last update time
     const now = new Date();
     document.getElementById('lastUpdate').textContent = `Last Update: ${now.toLocaleTimeString()}`;
